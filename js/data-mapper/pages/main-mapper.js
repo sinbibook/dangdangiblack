@@ -29,6 +29,7 @@
   //   hero.images       → 히어로 슬라이더 (원본 view.html 의 외경 사진)
   //   hero.title/desc   → `.sub_title` (`About Pension` / 한 줄 설명)
   //   about[]           → `.about_bnr` 블록 반복
+  //   about[1] (2번째 블록) → 외경 영역(`.sub_title` + `.view_bnr` 4칸) (2026-12-08)
   //
   // ⚠️ 히어로 **문구**(`About` / `사랑하는 반려견을 위해~`)는 여기서 오지 않는다.
   //    원본 장식 문구라 마크업에 하드코딩돼 있다 (사용자 결정 2026-09-14).
@@ -136,9 +137,12 @@
     if (!host) return;
     host.innerHTML = '';
 
+    var landscape = this.getLandscapeBlock();
     var blocks = (this.getSection().about || []).filter(function (b) {
       return (
-        b && (self.cleanText(b.title) || self.cleanText(b.description) || (b.images || []).length)
+        b &&
+        b !== landscape &&
+        (self.cleanText(b.title) || self.cleanText(b.description) || (b.images || []).length)
       );
     });
     if (!blocks.length) {
@@ -195,9 +199,26 @@
     });
   };
 
-  // MAPPER: property.images[0].exterior → `.view_bnr` (원형 사진 4장)
+  // 소개 2번째 블록 = 외경 영역 (2026-12-08 요청)
   //
-  // 원본 view.html 이 고른 4칸(view_card:N)이 1순위, 없으면 외경 앞에서부터.
+  // 소개 1번째 블록은 지금처럼 `.about_bnr`, 2번째 블록은 제목과 상관없이 「제목 + 문구 + 원형 사진 4장」
+  // 외경 영역으로 그린다. 3번째 이후 블록은 다시 `.about_bnr` 로 1번째 블록 아래에 붙는다.
+  // 크롤러는 about[1] 을 제목 `Landscape` + 원본 `.view_bnr` 4장으로 넣는다.
+  // ⚠️ 처음엔 제목이 Landscape 인 블록만 골랐다(7a9c548). 직원이 2번째 블록을 다른 제목으로 만들면
+  //    소개 칸에 그대로 남아 「2번째 블록 = Landscape」 요청과 달라 위치 기준으로 바꿨다.
+  //    그래서 12-08 이전 임포트분(about[1] 이 About Pet Pension 같은 글 블록)도 사이트 배포하면
+  //    그 블록이 외경 영역으로 옮겨 간다.
+  MainMapper.prototype.getLandscapeBlock = function () {
+    var b = (this.getSection().about || [])[1];
+    if (!b) return null;
+    var hasContent = this.cleanText(b.title) || this.cleanText(b.description) || this.blockImages(b).length;
+    return hasContent ? b : null;
+  };
+
+  // MAPPER: Landscape 블록 / property.images[0].exterior → `.view_bnr` (원형 사진 4장)
+  //
+  // Landscape 블록(getLandscapeBlock)의 제목 · 본문 · 사진이 1순위.
+  // 블록이 없거나 사진이 없으면 원본 view.html 이 고른 4칸(view_card:N), 없으면 외경 앞에서부터.
   // ⚠️ 4칸 고정 레이아웃이라 5장 이상은 잘라내고, 4장이 안 되면 있는 만큼만 만든다.
   //    한 장도 없으면 placeholder 4칸을 세워 매핑 위치를 보여 준다.
   MainMapper.prototype.mapViewImages = function () {
@@ -206,8 +227,31 @@
     if (!list) return;
     list.innerHTML = '';
 
+    var landscape = this.getLandscapeBlock();
+    if (landscape) {
+      var title = this.cleanText(landscape.title) || 'Landscape';
+      var description = this.cleanText(landscape.description);
+      document.querySelectorAll('[data-main-view-title]').forEach(function (el) {
+        el.textContent = title;
+      });
+      if (description) {
+        document.querySelectorAll('[data-main-view-description]').forEach(function (el) {
+          el.innerHTML = self.nl2br(description);
+        });
+      }
+    }
+
+    // 마커가 4개가 안 되면(직원이 외경을 정리하며 사본을 지운 경우, baileypoolvilla 2026-12-08)
+    // 같은 외경 묶음의 다른 사진으로 4칸을 채운다.
     var marked = this.getMarkedExterior('view_card');
-    var images = (marked.length ? marked : this.exteriorImages()).slice(0, VIEW_CARD_COUNT);
+    var fallback = marked.length
+      ? this.fillPhotos(marked, this.getMarkedExteriorSet('view_card'), VIEW_CARD_COUNT)
+      : this.exteriorImages().slice(0, VIEW_CARD_COUNT);
+
+    // 소개 2번째 블록 사진이 1순위. 4장이 안 되면 위 외경 사진으로 4칸을 채운다 —
+    // 「Landscape + 사진 4장」 구조로 고정 (2026-12-08 요청)
+    var own = landscape ? this.blockImages(landscape) : [];
+    var images = own.length ? this.fillPhotos(own, fallback, VIEW_CARD_COUNT) : fallback;
     var count = images.length || VIEW_CARD_COUNT;
 
     for (var i = 0; i < count; i++) {

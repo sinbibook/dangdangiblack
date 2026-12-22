@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "version": "1.6.0",
-    "generatedAt": "2026-12-22T05:00:05.165469168Z",
+    "version": "1.7.0",
+    "generatedAt": "2026-12-22T05:00:27.213042758Z",
     "templateType": "trip_pet",
     "propertyId": "315df641-00a5-4ce4-88e3-48257fb24563",
     "homepageId": "01a2541f-9faf-7fd2-b32d-730bd6f5a174"
@@ -7201,9 +7201,9 @@
       },
       "theme": {
         "font": {
+          "koMain": null,
           "koSub": null,
-          "enMain": null,
-          "koMain": null
+          "enMain": null
         },
         "color": null
       },
